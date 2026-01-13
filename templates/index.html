@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DBF to XLSX Converter</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="noise"></div>
+    <div class="gradient-bg"></div>
+    
+    <main class="container">
+        <header class="header">
+            <div class="logo">
+                <span class="logo-icon">⬡</span>
+                <span class="logo-text">DBF<span class="accent">→</span>XLSX</span>
+            </div>
+            <p class="tagline">Transform legacy database files into modern spreadsheets</p>
+        </header>
+
+        <div class="converter-card">
+            <form id="upload-form" enctype="multipart/form-data">
+                <div id="drop-zone" class="drop-zone">
+                    <div class="drop-zone-content">
+                        <div class="upload-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                                <path d="M12 16V4m0 0L8 8m4-4l4 4" stroke-linecap="round" stroke-linejoin="round"/>
+                                <path d="M3 15v4a2 2 0 002 2h14a2 2 0 002-2v-4" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                        </div>
+                        <p class="drop-text">Drop your <span class="highlight">.dbf</span> file here</p>
+                        <p class="drop-subtext">or click to browse</p>
+                        <input type="file" id="file-input" name="file" accept=".dbf" hidden>
+                    </div>
+                    <div class="drop-zone-hover">
+                        <span>Release to upload</span>
+                    </div>
+                </div>
+
+                <div id="file-info" class="file-info hidden">
+                    <div class="file-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                            <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" stroke-linecap="round" stroke-linejoin="round"/>
+                            <path d="M14 2v6h6M12 18v-6M9 15h6" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                    </div>
+                    <div class="file-details">
+                        <span id="file-name" class="file-name"></span>
+                        <span id="file-size" class="file-size"></span>
+                    </div>
+                    <button type="button" id="remove-file" class="remove-btn" title="Remove file">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M18 6L6 18M6 6l12 12" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                    </button>
+                </div>
+
+                <div class="options">
+                    <label class="encoding-label">
+                        <span>Encoding</span>
+                        <select name="encoding" id="encoding-select">
+                            <option value="latin-1" selected>Latin-1 (Western European)</option>
+                            <option value="utf-8">UTF-8</option>
+                            <option value="cp1252">Windows-1252</option>
+                            <option value="cp850">DOS Latin 1 (CP850)</option>
+                            <option value="iso-8859-1">ISO-8859-1</option>
+                        </select>
+                    </label>
+                </div>
+
+                <button type="submit" id="convert-btn" class="convert-btn" disabled>
+                    <span class="btn-text">Convert to Excel</span>
+                    <span class="btn-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M5 12h14M12 5l7 7-7 7" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                    </span>
+                </button>
+            </form>
+
+            <div id="progress-container" class="progress-container hidden">
+                <div class="progress-bar">
+                    <div class="progress-fill"></div>
+                </div>
+                <p class="progress-text">Converting...</p>
+            </div>
+
+            <div id="error-container" class="error-container hidden">
+                <div class="error-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="10"/>
+                        <path d="M12 8v4M12 16h.01" stroke-linecap="round"/>
+                    </svg>
+                </div>
+                <p id="error-message" class="error-message"></p>
+                <button type="button" id="error-dismiss" class="error-dismiss">Try Again</button>
+            </div>
+
+            <div id="success-container" class="success-container hidden">
+                <div class="success-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M20 6L9 17l-5-5" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </div>
+                <p class="success-message">Conversion complete!</p>
+                <p class="success-subtext">Your download should start automatically</p>
+            </div>
+        </div>
+
+        <footer class="footer">
+            <p>Supports dBASE III, IV, and Visual FoxPro formats</p>
+        </footer>
+    </main>
+
+    <script>
+        const dropZone = document.getElementById('drop-zone');
+        const fileInput = document.getElementById('file-input');
+        const fileInfo = document.getElementById('file-info');
+        const fileName = document.getElementById('file-name');
+        const fileSize = document.getElementById('file-size');
+        const removeBtn = document.getElementById('remove-file');
+        const convertBtn = document.getElementById('convert-btn');
+        const uploadForm = document.getElementById('upload-form');
+        const progressContainer = document.getElementById('progress-container');
+        const errorContainer = document.getElementById('error-container');
+        const errorMessage = document.getElementById('error-message');
+        const errorDismiss = document.getElementById('error-dismiss');
+        const successContainer = document.getElementById('success-container');
+
+        let selectedFile = null;
+
+        // Format file size
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+
+        // Show file info
+        function showFileInfo(file) {
+            selectedFile = file;
+            fileName.textContent = file.name;
+            fileSize.textContent = formatFileSize(file.size);
+            fileInfo.classList.remove('hidden');
+            dropZone.classList.add('has-file');
+            convertBtn.disabled = false;
+        }
+
+        // Clear file selection
+        function clearFile() {
+            selectedFile = null;
+            fileInput.value = '';
+            fileInfo.classList.add('hidden');
+            dropZone.classList.remove('has-file');
+            convertBtn.disabled = true;
+        }
+
+        // Reset UI state
+        function resetUI() {
+            progressContainer.classList.add('hidden');
+            errorContainer.classList.add('hidden');
+            successContainer.classList.add('hidden');
+            uploadForm.style.display = 'block';
+        }
+
+        // Click to browse
+        dropZone.addEventListener('click', () => {
+            if (!dropZone.classList.contains('has-file')) {
+                fileInput.click();
+            }
+        });
+
+        // File selected via input
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                showFileInfo(e.target.files[0]);
+            }
+        });
+
+        // Remove file button
+        removeBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            clearFile();
+        });
+
+        // Drag and drop handlers
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('drag-over');
+        });
+
+        dropZone.addEventListener('dragleave', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('drag-over');
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('drag-over');
+            
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                const file = files[0];
+                if (file.name.toLowerCase().endsWith('.dbf')) {
+                    showFileInfo(file);
+                } else {
+                    showError('Please select a .dbf file');
+                }
+            }
+        });
+
+        // Show error
+        function showError(message) {
+            uploadForm.style.display = 'none';
+            errorMessage.textContent = message;
+            errorContainer.classList.remove('hidden');
+        }
+
+        // Error dismiss
+        errorDismiss.addEventListener('click', () => {
+            resetUI();
+            clearFile();
+        });
+
+        // Form submission
+        uploadForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            if (!selectedFile) return;
+
+            // Show progress
+            uploadForm.style.display = 'none';
+            progressContainer.classList.remove('hidden');
+
+            const formData = new FormData();
+            formData.append('file', selectedFile);
+            formData.append('encoding', document.getElementById('encoding-select').value);
+
+            try {
+                const response = await fetch('/convert', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!response.ok) {
+                    const data = await response.json();
+                    throw new Error(data.error || 'Conversion failed');
+                }
+
+                // Get the blob and trigger download
+                const blob = await response.blob();
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                
+                // Extract filename from Content-Disposition header or use default
+                const contentDisposition = response.headers.get('Content-Disposition');
+                let downloadFilename = selectedFile.name.replace('.dbf', '.xlsx').replace('.DBF', '.xlsx');
+                if (contentDisposition) {
+                    const match = contentDisposition.match(/filename="?([^"]+)"?/);
+                    if (match) downloadFilename = match[1];
+                }
+                
+                a.download = downloadFilename;
+                document.body.appendChild(a);
+                a.click();
+                window.URL.revokeObjectURL(url);
+                a.remove();
+
+                // Show success
+                progressContainer.classList.add('hidden');
+                successContainer.classList.remove('hidden');
+
+                // Reset after delay
+                setTimeout(() => {
+                    resetUI();
+                    clearFile();
+                }, 3000);
+
+            } catch (error) {
+                progressContainer.classList.add('hidden');
+                showError(error.message);
+            }
+        });
+    </script>
+</body>
+</html>
